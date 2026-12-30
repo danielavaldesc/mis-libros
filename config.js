@@ -1,6 +1,5 @@
-// Pega aquí los dos datos de tu proyecto de Supabase (ver GUIA.md).
-// Mientras estén vacíos, la app funciona y guarda solo en este aparato.
+// Datos de Supabase. La llave "publishable" puede ser pública: la tabla solo deja ver lo propio.
 window.CONFIG = {
-  url: '',
-  clave: ''
+  url: 'https://iaumninpzmjmtvbbufyh.supabase.co',
+  clave: 'sb_publishable_5zjnlnJ6YB1lduoVw-H4BA_aqdlxmiR'
 };
