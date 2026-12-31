@@ -5,6 +5,17 @@ const hoy = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).p
 const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 const ESTADOS = { leyendo: 'leyendo', pausa: 'en pausa', terminado: 'terminado', porleer: 'por leer', abandonado: 'abandonado' };
 const fechaLarga = f => f ? `${+f.slice(8)} de ${MESES[+f.slice(5, 7) - 1]}${f.slice(0, 4) === hoy().slice(0, 4) ? '' : ' de ' + f.slice(0, 4)}` : '';
+const fechaCorta = l => {
+  const c = f => `${+f.slice(8)} ${MESES[+f.slice(5, 7) - 1].slice(0, 3)}`;
+  return l.state === 'terminado' ? (l.end ? `terminado ${c(l.end)}` : 'terminado') : l.state === 'pausa' ? 'en pausa' : l.start ? `empezado ${c(l.start)}` : 'leyendo';
+};
+const fechaDe = l => (l.state === 'terminado' ? l.end : l.start) || '';
+const porFecha = (a, b) => (a.state === 'terminado') - (b.state === 'terminado') || fechaDe(b).localeCompare(fechaDe(a)) || porReciente(a, b);
+const estrellitas = r => '★'.repeat(Math.floor(r)) + (r % 1 ? '½' : '');
+const DONDE = { fisico: 'libro físico', ibooks: 'iBooks', kindle: 'Kindle' };
+let vistaBib = 'estante';
+const malTitulo = t => !t || /^untitled\b|\b97[89]\d{10}\b/i.test(t);
+const limpiar = lista => lista.map(x => malTitulo(x.title) ? { ...x, title: x.alt && !malTitulo(x.alt) ? x.alt : '', alt: '' } : x);
 const palabras = t => `<h1 class="recortes">${t.split(' ').map(p => `<span>${p}</span>`).join('')}</h1>`;
 const porReciente = (a, b) => (b.tocado || 0) - (a.tocado || 0);
 
@@ -31,21 +42,29 @@ const fraseEstado = l => ({
 /* ---------- pantallas ---------- */
 const Pantallas = {
   inicio() {
-    const libros = Datos.libros().filter(l => l.state !== 'porleer').sort(porReciente).slice(0, 8);
-    const nota = Datos.libros().filter(l => l.note?.trim()).sort(porReciente)[0];
-    return `<header class="marca"><img src="img/puerta.png" alt=""><b class="titulo">Poesía en pausa</b></header>
-      ${palabras('lo último que leí')}
-      ${libros.length ? `<div class="carrusel">${libros.map(l => `<a href="#libro/${l.id}">${portada(l, 'grande')}<small>${esc(l.author)}<br>${fraseEstado(l)}</small></a>`).join('')}</div>`
-        : `<a class="hoja centro vacio" href="#agregar">Todavía no hay nada por aquí.<br><u>Agrega tu primer libro</u></a>`}
-      ${nota ? `<a class="nota" href="#libro/${nota.id}"><q>${esc(nota.note.length > 110 ? nota.note.slice(0, 107) + '…' : nota.note)}</q><small>lo que anoté de ${esc(nota.title)}</small></a>` : ''}`;
+    const libros = Datos.libros().filter(l => l.state !== 'porleer').sort(porFecha);
+    if (!libros.length) return `<h1 class="hola">Hola, Dani</h1><a class="hoja centro vacio" href="#agregar">Todavía no hay nada por aquí.<br><u>Agrega tu primer libro</u></a>`;
+    const ahora = libros.filter(l => l.state !== 'terminado'), antes = libros.filter(l => l.state === 'terminado');
+    return `<div class="inicio"><header><h1 class="hola">Hola, Dani</h1><img src="img/puerta.png" alt=""></header>
+      ${ahora.length ? `<h2>estoy leyendo</h2><div class="actuales">${ahora.map(l => `<a href="#libro/${l.id}">${portada(l)}<span><b>${esc(l.title)}</b><em>${esc(l.author)}</em><small>${fechaCorta(l)}${l.pages ? `, ${l.pages} páginas` : ''}</small>${l.donde ? `<u>${DONDE[l.donde]}</u>` : ''}</span></a>`).join('')}</div>` : ''}
+      <h2>lo último que leí</h2>${antes.slice(0, 15).map((l, n) => `<a class="reciente r${n % 3}" href="#libro/${l.id}"><span><em>${l.end ? 'terminado el ' + fechaLarga(l.end) : 'terminado'}</em><b>${esc(l.title)}</b><small>${esc(l.author)}${l.pages ? `, ${l.pages} páginas` : ''}</small>${l.rating ? `<i>${estrellitas(l.rating)}</i>` : ''}</span>${portada(l)}</a>`).join('')}</div>`;
   },
   estante() {
+    const todos = Datos.libros().sort(porReciente);
+    const chips = todos.length ? `<div class="vistas"><button data-vista="estante" aria-pressed="${vistaBib === 'estante'}">todos</button><button data-vista="donde" aria-pressed="${vistaBib === 'donde'}">dónde los leí</button></div>` : '';
+    if (vistaBib === 'donde' && todos.length) {
+      const grupo = Object.entries(DONDE).map(([k, n]) => {
+        const ls = todos.filter(l => l.donde === k);
+        return ls.length ? `<section class="bolsillo b-${k}"><div class="abanico">${ls.slice(0, 5).map(l => `<button data-asomar="${l.id}">${portada(l)}</button>`).join('')}</div><div class="funda"></div><h2>${n}</h2><p>${ls.length} ${ls.length === 1 ? 'libro' : 'libros'}</p></section>` : '';
+      }).join('');
+      return palabras('mis estantes') + chips + (grupo || '<p class="hoja centro">En la ficha de cada libro marca dónde lo leíste.</p>');
+    }
     const t = Datos.libros().sort(porReciente);
     const grupos = [
-      ['favoritos', t.filter(l => l.fav)], ['leyendo', t.filter(l => l.state === 'leyendo')], ['en pausa', t.filter(l => l.state === 'pausa')],
+      ['leyendo', t.filter(l => l.state === 'leyendo')], ['en pausa', t.filter(l => l.state === 'pausa')],
       ['terminados', t.filter(l => l.state === 'terminado')], ['por leer', t.filter(l => l.state === 'porleer')], ['abandonados', t.filter(l => l.state === 'abandonado')]
     ].filter(g => g[1].length);
-    return palabras('mis estantes') + (grupos.length ? grupos.map(([n, ls]) => `<section class="repisa"><h2>${n}</h2><div class="fila">${
+    return palabras('mis estantes') + chips + (grupos.length ? grupos.map(([n, ls]) => `<section class="repisa"><h2>${n}</h2><div class="fila">${
       ls.map(l => `<a href="#libro/${l.id}">${portada(l)}</a>`).join('')}</div></section>`).join('')
       : `<a class="hoja centro vacio" href="#agregar">Tus estantes están vacíos.<br><u>Pon el primero</u></a>`);
   },
@@ -75,11 +94,14 @@ const Pantallas = {
     if (!l) return `<a class="hoja centro vacio" href="#estante">Ese libro ya no está.<br><u>Volver al estante</u></a>`;
     return `<article class="hoja ficha">
       <div class="cabeza">${portada(l, 'grande')}<div><h1>${esc(l.title)}</h1>${l.alt ? `<p class="otro">${esc(l.alt)}</p>` : ''}<p>${esc(l.author)}</p>
-        <div class="estrellas" role="slider" aria-label="estrellas" aria-valuenow="${l.rating || 0}" aria-valuemin="0" aria-valuemax="5" tabindex="0">${estrellas(l.rating)}</div>
-        <button class="fav" data-fav aria-pressed="${!!l.fav}">${l.fav ? '♥ favorito' : '♡ favorito'}</button></div></div>
+        <div class="estrellas" role="slider" aria-label="estrellas" aria-valuenow="${l.rating || 0}" aria-valuemin="0" aria-valuemax="5" tabindex="0">${estrellas(l.rating)}</div></div></div>
+      <p class="pregunta">¿dónde lo leo?</p>
+      <div class="estados">${Object.entries(DONDE).map(([k, v]) => `<button data-donde="${k}" aria-pressed="${l.donde === k}">${v}</button>`).join('')}</div>
       <p class="pregunta">¿cómo va?</p>
-      <div class="estados">${Object.entries(ESTADOS).map(([k, v]) => `<button data-estado="${k}" aria-pressed="${l.state === k}">${v}</button>`).join('')}</div>
+      <div class="estados">${Object.entries(ESTADOS).filter(([k]) => ['leyendo', 'pausa', 'terminado'].includes(k)).map(([k, v]) => `<button data-estado="${k}" aria-pressed="${l.state === k}">${v}</button>`).join('')}</div>
       <div class="fechas"><label>lo empecé<input type="date" data-campo="start" value="${esc(l.start)}"></label><label>lo terminé<input type="date" data-campo="end" value="${esc(l.end)}"></label></div>
+      <label class="bloque">título<input type="text" data-campo="title" placeholder="escribe el título" value="${esc(l.title)}"></label>
+      <label class="bloque">páginas<input type="number" inputmode="numeric" min="0" data-campo="pages" value="${esc(l.pages)}"></label>
       <label class="bloque">género<input type="text" data-campo="genre" value="${esc(l.genre)}"></label>
       <h2 class="fuerte">LO QUE PIENSO</h2>
       <textarea data-campo="note" rows="6" placeholder="escribe aquí">${esc(l.note)}</textarea>
@@ -90,7 +112,7 @@ const Pantallas = {
     const r = resumen(anio);
     return `${palabras('mi año')}
       <div class="hoja yo"><div class="mes"><button data-anio="-1" aria-label="año anterior">‹</button><h2>${anio}</h2><button data-anio="1" aria-label="año siguiente">›</button></div>
-      <p class="numero">${r.n}</p><p class="fuerte">${r.n === 1 ? 'LIBRO LEÍDO' : 'LIBROS LEÍDOS'}</p>
+      <p class="numero">${r.n}</p><p class="fuerte">${r.n === 1 ? 'LIBRO LEÍDO' : 'LIBROS LEÍDOS'}</p>${r.paginas ? `<p class="pregunta">${r.paginas.toLocaleString('es-CO')} páginas</p>` : ''}
       ${r.prom ? `<p>con ${r.prom} estrellas en promedio</p>` : ''}
       ${r.autora ? `<p class="pregunta">de quien más leí</p><p class="dato">${esc(r.autora)}</p>` : ''}
       ${r.genero ? `<p class="pregunta">lo que más leo</p><p class="dato">${esc(r.genero)}</p>` : ''}
@@ -129,7 +151,7 @@ function resumen(a) {
   };
   const con = ls.filter(l => l.rating);
   return {
-    ls, n: ls.length, autora: mas('author'), genero: mas('genre'),
+    ls, n: ls.length, paginas: ls.reduce((a, l) => a + (+l.pages || 0), 0), autora: mas('author'), genero: mas('genre'),
     prom: con.length ? (con.reduce((s, l) => s + l.rating, 0) / con.length).toFixed(1).replace('.', ',') : '',
     porMes: MESES.map((_, i) => ls.filter(l => +l.end.slice(5, 7) === i + 1))
   };
@@ -154,17 +176,17 @@ let resultados = [], turno = 0;
 const llano = s => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9ñ]/g, '');
 const json = u => fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
 function openLibrary(q) {
-  return json(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=40&lang=es&fields=key,title,author_name,cover_i,subject,editions,editions.title,editions.cover_i,editions.language`)
+  return json(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=40&lang=es&fields=key,title,author_name,cover_i,subject,number_of_pages_median,editions,editions.title,editions.cover_i,editions.language`)
     .then(j => j.docs.map(d => {
       const ed = d.editions?.docs?.[0], es = ed?.language?.includes('spa') && llano(ed.title) !== llano(d.title) ? ed.title : '';
       const c = d.cover_i || ed?.cover_i;
-      return { title: d.title, alt: es, author: d.author_name?.[0] || '', genre: genero(d.subject), cover: c ? `https://covers.openlibrary.org/b/id/${c}-L.jpg` : '' };
+      return { title: d.title, alt: es, author: d.author_name?.[0] || '', genre: genero(d.subject), pages: d.number_of_pages_median || '', cover: c ? `https://covers.openlibrary.org/b/id/${c}-L.jpg` : '' };
     }));
 }
 function google(q) {
   return json(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=30`)
     .then(j => (j.items || []).map(({ volumeInfo: v }) => ({
-      title: v.title, alt: '', author: v.authors?.[0] || '', genre: genero(v.categories),
+      title: v.title, alt: '', author: v.authors?.[0] || '', genre: genero(v.categories), pages: v.pageCount || '',
       cover: v.imageLinks?.thumbnail?.replace('http:', 'https:').replace('&edge=curl', '') || ''
     })));
 }
@@ -179,7 +201,7 @@ async function buscar(q) {
   const r = await Promise.allSettled([openLibrary(q), google(q)]);
   if (yo !== turno || !caja.isConnected) return;
   const juntos = new Map();
-  r.flatMap(x => x.value || []).forEach(l => {
+  limpiar(r.flatMap(x => x.value || [])).forEach(l => {
     if (!l.title) return;
     const k = llano(l.title) + llano(l.author), v = juntos.get(k);
     if (!v) juntos.set(k, l); else for (const c in l) v[c] ||= l[c];
@@ -199,7 +221,7 @@ function prepararBusqueda() {
 }
 function nuevoLibro(base) {
   const l = { id: 'l_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: '', alt: '', author: '', genre: '', cover: '', ...base,
-    state: 'leyendo', rating: 0, fav: false, start: hoy(), end: '', note: '', tocado: Date.now() };
+    state: 'leyendo', rating: 0, start: hoy(), end: '', note: '', tocado: Date.now() };
   guardarLibro(l, 'Guardado en tu estante');
   location.hash = 'libro/' + l.id;
 }
@@ -225,6 +247,12 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('button, .estrellas');
   if (e.target.id === 'capa') return capa('');
   if (!b) return;
+  if (b.dataset.vista) { vistaBib = b.dataset.vista; return pintar(); }
+  if (b.dataset.donde) return cambiar({ donde: b.dataset.donde });
+  if (b.dataset.asomar) {
+    const l = Datos.libros().find(x => x.id === b.dataset.asomar);
+    return capa(`<div class="hoja elegir asomo">${portada(l, 'grande')}<h2>${esc(l.title)}</h2><p>${esc(l.author)}</p>${l.rating ? `<p class="mini-estrellas">${estrellitas(l.rating)}</p>` : ''}${l.note?.trim() ? `<p class="resena">${esc(l.note.trim())}</p>` : ''}<a href="#libro/${l.id}" onclick="capa('')">abrir ficha</a><button class="enlace" data-cerrar>cerrar</button></div>`);
+  }
   const d = b.dataset;
   if (b.classList.contains('estrellas')) {
     const s = e.target.closest('span'); if (!s) return;
@@ -240,7 +268,6 @@ document.addEventListener('click', async e => {
     if (d.estado === 'leyendo') { c.end = ''; if (!l.start) c.start = hoy(); }
     cambiar(c);
   }
-  else if ('fav' in d) cambiar({ fav: !actual().fav });
   else if ('borrar' in d) {
     if (!confirm('¿Borrar este libro? No se puede deshacer.')) return;
     Datos.poner(actual().id, { borrado: true }); location.hash = 'estante';
