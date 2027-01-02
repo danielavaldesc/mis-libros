@@ -46,27 +46,38 @@ const Pantallas = {
     if (!libros.length) return `<h1 class="hola">Hola, Dani</h1><a class="hoja centro vacio" href="#agregar">Todavía no hay nada por aquí.<br><u>Agrega tu primer libro</u></a>`;
     const ahora = libros.filter(l => l.state !== 'terminado'), antes = libros.filter(l => l.state === 'terminado');
     return `<div class="inicio"><header><h1 class="hola">Hola, Dani</h1><img src="img/puerta.png" alt=""></header>
+      ${tarjetaHoy()}
       ${ahora.length ? `<h2>estoy leyendo</h2><div class="actuales">${ahora.map(l => `<a href="#libro/${l.id}">${portada(l)}<span><b>${esc(l.title)}</b><em>${esc(l.author)}</em><small>${fechaCorta(l)}${l.pages ? `, ${l.pages} páginas` : ''}</small>${l.donde ? `<u>${DONDE[l.donde]}</u>` : ''}</span></a>`).join('')}</div>` : ''}
       <h2>lo último que leí</h2>${antes.slice(0, 15).map((l, n) => `<a class="reciente r${n % 3}" href="#libro/${l.id}"><span><em>${l.end ? 'terminado el ' + fechaLarga(l.end) : 'terminado'}</em><b>${esc(l.title)}</b><small>${esc(l.author)}${l.pages ? `, ${l.pages} páginas` : ''}</small>${l.rating ? `<i>${estrellitas(l.rating)}</i>` : ''}</span>${portada(l)}</a>`).join('')}</div>`;
   },
   estante() {
-    const todos = Datos.libros().sort(porReciente);
-    const chips = todos.length ? `<div class="vistas"><button data-vista="estante" aria-pressed="${vistaBib === 'estante'}">todos</button><button data-vista="donde" aria-pressed="${vistaBib === 'donde'}">dónde los leí</button></div>` : '';
-    if (vistaBib === 'donde' && todos.length) {
+    const t = Datos.libros().filter(l => l.state !== 'porleer').sort(porReciente);
+    if (!t.length) return palabras('mi biblioteca') + `<a class="hoja centro vacio" href="#agregar">Tu biblioteca está vacía.<br><u>Pon el primero</u></a>`;
+    const chips = `<header class="bib"><h1>Mi biblioteca</h1><p>${t.length} ${t.length === 1 ? 'libro' : 'libros'}</p><nav>${[['estante', 'todos'], ['leyendo', 'leyendo'], ['donde', 'dónde los leí']].map(([k, n]) => `<button data-vista="${k}" aria-pressed="${vistaBib === k}">${n}</button>`).join('')}</nav></header>`;
+    if (vistaBib === 'donde') {
       const grupo = Object.entries(DONDE).map(([k, n]) => {
-        const ls = todos.filter(l => l.donde === k);
+        const ls = t.filter(l => l.donde === k);
         return ls.length ? `<section class="bolsillo b-${k}"><div class="abanico">${ls.slice(0, 5).map(l => `<button data-asomar="${l.id}">${portada(l)}</button>`).join('')}</div><div class="funda"></div><h2>${n}</h2><p>${ls.length} ${ls.length === 1 ? 'libro' : 'libros'}</p></section>` : '';
       }).join('');
-      return palabras('mis estantes') + chips + (grupo || '<p class="hoja centro">En la ficha de cada libro marca dónde lo leíste.</p>');
+      return chips + (grupo || '<p class="hoja centro">En la ficha de cada libro marca dónde lo leíste.</p>');
     }
-    const t = Datos.libros().sort(porReciente);
-    const grupos = [
-      ['leyendo', t.filter(l => l.state === 'leyendo')], ['en pausa', t.filter(l => l.state === 'pausa')],
-      ['terminados', t.filter(l => l.state === 'terminado')], ['por leer', t.filter(l => l.state === 'porleer')], ['abandonados', t.filter(l => l.state === 'abandonado')]
-    ].filter(g => g[1].length);
-    return palabras('mis estantes') + chips + (grupos.length ? grupos.map(([n, ls]) => `<section class="repisa"><h2>${n}</h2><div class="fila">${
-      ls.map(l => `<a href="#libro/${l.id}">${portada(l)}</a>`).join('')}</div></section>`).join('')
-      : `<a class="hoja centro vacio" href="#agregar">Tus estantes están vacíos.<br><u>Pon el primero</u></a>`);
+    const ls = vistaBib === 'leyendo' ? t.filter(l => l.state === 'leyendo') : t;
+    if (!ls.length) return chips + '<p class="hoja centro">Ahora no estás leyendo ninguno.</p>';
+    const adornos = [
+      '<div class="marco"><i></i><div><img src="img/puerta.png" alt=""></div></div>',
+      '<div class="lampara"><i></i><b></b></div>',
+      '<div class="mata"><img src="img/flor.png" alt=""><b></b></div>',
+      '<div class="estrella"><img src="img/estrella.png" alt=""></div>'
+    ];
+    const libro = l => `<a class="libro" href="#libro/${l.id}" aria-label="${esc(l.title)}">${portada(l)}</a>`;
+    let filas = '';
+    for (let i = 0, f = 0; i < ls.length; i += 3, f++) {
+      const tres = ls.slice(i, i + 3).map(libro);
+      while (tres.length < 3) tres.push('<span></span>');
+      f % 2 ? tres.push(adornos[f % 4]) : tres.unshift(adornos[f % 4]);
+      filas += `<div class="tabla">${tres.join('')}</div>`;
+    }
+    return chips + `<div class="mueble">${filas}</div>`;
   },
   agregar() {
     return `<div class="hoja agregar"><h1 class="fuerte">¿QUÉ<br>LEÍSTE?</h1>
@@ -136,6 +147,22 @@ let mes = [new Date().getFullYear(), new Date().getMonth()];
 let anio = new Date().getFullYear();
 
 const estrellas = r => [1, 2, 3, 4, 5].map(i => `<span class="${r >= i ? 'llena' : r >= i - .5 ? 'media' : ''}">★</span>`).join('');
+const leidosEl = f => { const x = Datos.dia(f); return x ? x.libros || (x.libro ? [x.libro] : []) : []; };
+function tarjetaHoy() {
+  const leyendo = Datos.libros().filter(l => l.state === 'leyendo').sort(porReciente);
+  if (!leyendo.length) return '';
+  const hechos = leidosEl(hoy()), n = hechos.length;
+  const lunes = new Date(); lunes.setDate(lunes.getDate() - (lunes.getDay() + 6) % 7);
+  const semana = [...'LMMJVSD'].map((d, i) => { const x = new Date(lunes); x.setDate(x.getDate() + i); const si = !!Datos.dia(hoy(x)); return `<div class="${si ? 'si' : ''}"><small>${d}</small><i>${si ? '★' : ''}</i></div>`; }).join('');
+  return `<section class="hoy"><h2>¿qué leíste hoy?</h2><div class="ops">${leyendo.map(l => { const on = hechos.includes(l.id); return `<button data-hoy="${l.id}" aria-pressed="${on}" aria-label="${esc(l.title)}">${portada(l)}<b>${on ? 'leído ✓' : 'tocar'}</b></button>`; }).join('')}</div><p>${n ? `hoy leíste ${n} ${n === 1 ? 'libro' : 'libros'}` : Datos.dia(hoy()) ? 'hoy ya marcaste que leíste' : 'toca el libro que adelantaste'}</p></section>
+      <h2>mi semana</h2><div class="sem">${semana}</div>`;
+}
+function alternarHoy(id) {
+  const f = hoy(), antes = leidosEl(f);
+  const libros = antes.includes(id) ? antes.filter(x => x !== id) : [...antes, id];
+  Datos.poner('d_' + f, libros.length ? { libro: libros[0], libros } : { borrado: true });
+  pintar();
+}
 function seguidos() {
   const d = new Date();
   if (!Datos.dia(hoy(d))) d.setDate(d.getDate() - 1);
@@ -273,6 +300,7 @@ document.addEventListener('click', async e => {
     Datos.poner(actual().id, { borrado: true }); location.hash = 'estante';
   }
   else if ('dia' in d) tocarDia(d.dia);
+  else if ('hoy' in d) alternarHoy(d.hoy);
   else if (b.id === 'hoyLei') tocarDia(hoy());
   else if ('marca' in d) marcarDia(...d.marca.split('|'));
   else if ('mes' in d) { const x = new Date(mes[0], mes[1] + +d.mes, 1); mes = [x.getFullYear(), x.getMonth()]; pintar(); }

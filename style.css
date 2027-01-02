@@ -188,3 +188,41 @@ body[data-pantalla=inicio]::before{background-image:url(img/crema.jpg);backgroun
 .vistas{display:flex;gap:10px;justify-content:center}
 .vistas button{font:normal 15px Young;color:#2b1758;background:#f3edff;border-radius:30px;padding:9px 18px;box-shadow:1px 2px 6px #0006}
 .vistas button[aria-pressed=true]{background:#8a55d0;color:#fff}
+
+/* biblioteca de madera */
+body[data-pantalla=estante]::before{background:#1a0e2b}
+.bib{width:min(100%,560px);text-align:left;color:#f8f2e6}
+.bib h1{font:normal 40px/1 Young}
+.bib p{font:italic 17px Fell;opacity:.65;margin-top:4px}
+.bib nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.bib nav button{font:normal 15px Young;color:#e2d5fb;background:#ffffff14;border-radius:30px;padding:10px 17px}
+.bib nav button[aria-pressed=true]{background:#9059d6;color:#fff}
+.mueble{width:calc(100% + 40px);max-width:600px;display:flex;flex-direction:column;gap:46px;padding:14px 0 24px}
+.tabla{display:grid;grid-template-columns:repeat(4,1fr);align-items:end;justify-items:center;height:150px;padding:0 10px;position:relative;isolation:isolate}
+.tabla::after{content:'';position:absolute;left:0;right:0;top:100%;height:24px;border-radius:0 0 4px 4px;box-shadow:0 10px 16px #000a;
+ background:repeating-linear-gradient(1deg,transparent 0 3px,#8a5a2022 3px 4px),linear-gradient(#f0d29a 0 56%,#c99a52 56% 62%,#a87a36 62% 100%)}
+.tabla .libro{display:block}
+.tabla .libro .portada{width:min(82px,20vw);box-shadow:4px 0 9px #000c;border-radius:2px}
+.tabla .libro:nth-child(3n) .portada{transform:rotate(1.6deg);transform-origin:bottom}
+.tabla .libro:nth-child(3n+1) .portada{transform:rotate(-1.2deg);transform-origin:bottom}
+.marco{width:min(80px,20vw);text-align:center}.marco i{display:block;width:34px;height:34px;margin:0 auto -17px;border-left:2px solid #c99a52;border-top:2px solid #c99a52;transform:rotate(45deg)}
+.marco div{border:8px solid #a87235;outline:2px solid #e8c27c;outline-offset:-5px;background:#f8f2e6;padding:12px 8px;height:106px;box-shadow:3px 2px 8px #000b}.marco img{width:100%;height:100%;object-fit:contain}
+.lampara{display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 0 18px #ffb45c99)}
+.lampara i{width:62px;height:100px;background:radial-gradient(circle at 45% 60%,#fff0c4,#ffb765 45%,#d9702f);border-radius:48% 52% 30% 34%/68% 70% 26% 28%}
+.lampara b{width:54px;height:14px;background:#3b2416;border-radius:4px}
+.mata{display:flex;flex-direction:column;align-items:center}.mata img{width:70px;margin-bottom:-12px}.mata b{width:50px;height:50px;background:linear-gradient(90deg,#8a55d0,#b98bf0,#6b3fb0);border-top:8px solid #c9a6f5;border-radius:4px 4px 22px 22px}
+.estrella img{display:block;width:66px;margin-bottom:-4px}
+
+/* qué leíste hoy */
+.hoy{background:#cdb6f7;border-radius:20px;padding:18px 12px;text-align:center}
+.inicio .hoy h2{margin:0 0 14px}
+.ops{display:flex;gap:14px;overflow-x:auto;justify-content:safe center;padding:6px;scrollbar-width:none}
+.ops button{flex:none;display:flex;flex-direction:column;align-items:center;gap:10px}
+.ops .portada{width:68px;font-size:11px;opacity:.55}
+.ops [aria-pressed=true] .portada{opacity:1;outline:4px solid #4a2a9a;outline-offset:2px}
+.ops b{font:normal 12px Young;color:#2b1758}
+.hoy p{font:italic 15px Fell;margin-top:8px}
+.sem{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
+.sem div{background:#fff8;border-radius:12px;padding:9px 0;min-height:64px}
+.sem .si{background:#f7da7c}
+.sem i{display:block;font-style:normal;font-size:20px;color:#4a2a9a}
